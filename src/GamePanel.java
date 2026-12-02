@@ -1,10 +1,11 @@
-import javax.swing.*;
 import java.awt.*;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import javax.swing.*;
 
 public class GamePanel extends JPanel implements Runnable {
     private final int TILE_SIZE = 40;
@@ -39,30 +40,30 @@ public class GamePanel extends JPanel implements Runnable {
 
     private int spawnX, spawnY;
     private Chicken chicken;
-    private List<Car> cars = new ArrayList<>();
-    private List<CollectibleKey> keys = new ArrayList<>();
+    private final List<Car> cars = new ArrayList<>();
+    // CopyOnWriteArrayList: the game thread removes keys while the Swing thread paints them
+    private final List<CollectibleKey> keys = new CopyOnWriteArrayList<>();
     private int collectedKeys = 0;
-    
-    private long startTime;
-    private int timeLimitSeconds = 60;
-    private boolean gameOver = false;
-    private boolean hasWon = false;
 
-    private boolean upPressed, downPressed, leftPressed, rightPressed;
+    private long startTime;
+    private final int timeLimitSeconds = 60;
+    private volatile boolean gameOver = false;
+    private volatile boolean hasWon = false;
 
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
         this.setBackground(Color.BLACK);
         this.setFocusable(true);
-        
+
         spawnX = (tileMap[0].length / 2) * TILE_SIZE;
         spawnY = (tileMap.length - 2) * TILE_SIZE;
-        
+
         initGame();
 
         this.addKeyListener(new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
+                if (gameOver || hasWon) return;
                 int code = e.getKeyCode();
                 if (code == KeyEvent.VK_W || code == KeyEvent.VK_UP) {
                     chicken.move(0, -1, tileMap, TILE_SIZE);
@@ -123,10 +124,9 @@ public class GamePanel extends JPanel implements Runnable {
         double drawInterval = 1000000000.0 / FPS;
         double delta = 0;
         long lastTime = System.nanoTime();
-        long currentTime;
 
         while (gameThread != null) {
-            currentTime = System.nanoTime();
+            long currentTime = System.nanoTime();
             delta += (currentTime - lastTime) / drawInterval;
             lastTime = currentTime;
 
@@ -136,15 +136,27 @@ public class GamePanel extends JPanel implements Runnable {
                 }
                 repaint();
                 delta--;
+            } else {
+                try {
+                    Thread.sleep(1); // don't spin the CPU at 100%
+                } catch (InterruptedException ex) {
+                    return;
+                }
             }
         }
     }
 
     public void update() {
+        // Time limit
+        long secondsElapsed = (System.currentTimeMillis() - startTime) / 1000;
+        if (secondsElapsed >= timeLimitSeconds && !hasWon) {
+            gameOver = true;
+            return;
+        }
+
         // Update cars
         for (Car car : cars) {
             car.update();
-            // Collision detection with chicken
             if (chicken.getBounds().intersects(car.getBounds())) {
                 // Hit car - reset chicken position
                 chicken.x = spawnX + 5;
@@ -153,10 +165,9 @@ public class GamePanel extends JPanel implements Runnable {
         }
 
         // Check key collections
-        for (int i = keys.size() - 1; i >= 0; i--) {
-            CollectibleKey k = keys.get(i);
+        for (CollectibleKey k : keys) {
             if (chicken.getBounds().intersects(k.getBounds())) {
-                keys.remove(i);
+                keys.remove(k);
                 collectedKeys++;
                 chicken.x = spawnX + 5;
                 chicken.y = spawnY + 5;
@@ -175,36 +186,27 @@ public class GamePanel extends JPanel implements Runnable {
         // Draw Tile Map
         for (int row = 0; row < tileMap.length; row++) {
             for (int col = 0; col < tileMap[row].length; col++) {
-                int tileType = tileMap[row][col];
-                switch (tileType) {
-                    case 0: g2.setColor(new Color(46, 139, 87)); break; // Grass
-                    case 1: g2.setColor(new Color(80, 80, 80)); break;  // Road
-                    case 2: g2.setColor(new Color(30, 144, 255)); break;// Water
-                    case 3: g2.setColor(new Color(112, 128, 144)); break;// Wall
+                switch (tileMap[row][col]) {
+                    case 0: g2.setColor(new Color(46, 139, 87)); break;   // Grass
+                    case 1: g2.setColor(new Color(80, 80, 80)); break;    // Road
+                    case 2: g2.setColor(new Color(30, 144, 255)); break;  // Water
+                    default: g2.setColor(new Color(112, 128, 144)); break;// Wall
                 }
                 g2.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             }
         }
 
-        // Draw Keys
         for (CollectibleKey k : keys) {
             k.draw(g2);
         }
-
-        // Draw Cars
         for (Car car : cars) {
             car.draw(g2);
         }
-
-        // Draw Chicken
         chicken.draw(g2);
 
-        // Draw UI (Timer & Score)
+        // UI (Timer & Score)
         long secondsElapsed = (System.currentTimeMillis() - startTime) / 1000;
         long timeLeft = Math.max(0, timeLimitSeconds - secondsElapsed);
-        if (timeLeft <= 0 && !hasWon) {
-            gameOver = true;
-        }
 
         g2.setFont(new Font("Arial", Font.BOLD, 24));
         g2.setColor(Color.WHITE);
@@ -221,7 +223,6 @@ public class GamePanel extends JPanel implements Runnable {
             g2.setColor(Color.RED);
             g2.drawString("TIME'S UP!", SCREEN_WIDTH / 2 - 130, SCREEN_HEIGHT / 2);
         }
-
-        g2.dispose();
+        // Note: no g2.dispose() here - Swing owns this Graphics object
     }
 }
