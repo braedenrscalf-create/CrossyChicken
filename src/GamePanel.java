@@ -187,10 +187,14 @@ public class GamePanel extends JPanel implements Runnable {
         for (int row = 0; row < tileMap.length; row++) {
             for (int col = 0; col < tileMap[row].length; col++) {
                 switch (tileMap[row][col]) {
-                    case 0: g2.setColor(new Color(46, 139, 87)); break;   // Grass
-                    case 1: g2.setColor(new Color(80, 80, 80)); break;    // Road
-                    case 2: g2.setColor(new Color(30, 144, 255)); break;  // Water
-                    default: g2.setColor(new Color(112, 128, 144)); break;// Wall
+                    case 0 -> g2.setColor(new Color(46, 139, 87));
+                    // Grass
+                    case 1 -> g2.setColor(new Color(80, 80, 80));
+                    // Road
+                    case 2 -> g2.setColor(new Color(30, 144, 255));
+                    // Water
+                    default -> g2.setColor(new Color(112, 128, 144));
+                    // Wall
                 }
                 g2.fillRect(col * TILE_SIZE, row * TILE_SIZE, TILE_SIZE, TILE_SIZE);
             }
