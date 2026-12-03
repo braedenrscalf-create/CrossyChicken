@@ -7,7 +7,7 @@ public class main {
             JFrame frame = new JFrame("Chicken Crossing");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
             frame.setResizable(false);
-
+int test;
             GamePanel panel = new GamePanel();
             frame.add(panel);
             frame.pack();
