@@ -57,8 +57,15 @@ public class GamePanel extends JPanel implements Runnable {
     private static final long END_SCREEN_MILLIS = 2000;
     private volatile boolean gameOver = false;
     private volatile boolean hasWon = false;
+    private volatile long timeLeft = NORMAL_TIME_LIMIT_SECONDS;
     private volatile long endTime;
     private long lastPlayerMoveTime;
+
+    // Pause state variables
+    private volatile boolean isPaused = false;
+    private volatile long pauseStartTime = 0;
+    private int pauseMenuSelection = 0; // 0 = Resume, 1 = Quit to Title
+    private final String[] pauseOptions = {"Resume", "Quit to Title"};
 
     // Called (on the Swing thread) after the win/lose message has been shown
     private Runnable onReturnToTitle;
@@ -83,6 +90,29 @@ public class GamePanel extends JPanel implements Runnable {
             public void keyPressed(KeyEvent e) {
                 if (gameOver || hasWon) return;
                 int code = e.getKeyCode();
+
+                // Toggle pause with ESC or P
+                if (code == KeyEvent.VK_ESCAPE || code == KeyEvent.VK_P) {
+                    togglePause();
+                    return;
+                }
+                // Handle pause menu navigation
+                if (isPaused) {
+                    if (code == KeyEvent.VK_W || code == KeyEvent.VK_UP) {
+                        pauseMenuSelection = (pauseMenuSelection - 1 + pauseOptions.length) % pauseOptions.length;
+                    } else if (code == KeyEvent.VK_S || code == KeyEvent.VK_DOWN) {
+                        pauseMenuSelection = (pauseMenuSelection + 1) % pauseOptions.length;
+                    } else if (code == KeyEvent.VK_ENTER || code == KeyEvent.VK_SPACE) {
+                        if (pauseMenuSelection == 0) {
+                            togglePause(); // Resume
+                        } else if (pauseMenuSelection == 1) {
+                            quitToTitle(); // Quit to Title
+                        }
+                    }
+                    repaint();
+                    return;
+                }
+                
                 int dx;
                 int dy;
                 switch (code) {
@@ -116,6 +146,27 @@ public class GamePanel extends JPanel implements Runnable {
                 chicken.move(dx, dy, tileMap, TILE_SIZE);
             }
         });
+    }
+
+    private void togglePause() {
+        if (!isPaused) {
+            isPaused = true;
+            pauseStartTime = System.currentTimeMillis();
+            pauseMenuSelection = 0;
+        } else {
+            // Shift startTime forward by the duration spent paused so the timer freezes accurately
+            long pausedDuration = System.currentTimeMillis() - pauseStartTime;
+            startTime += pausedDuration;
+            isPaused = false;
+        }
+        repaint();
+    }
+    
+    private void quitToTitle() {
+        gameThread = null;
+        if (onReturnToTitle != null) {
+            onReturnToTitle.run();
+        }
     }
 
     public void setOnReturnToTitle(Runnable onReturnToTitle) {
@@ -166,6 +217,7 @@ public class GamePanel extends JPanel implements Runnable {
     public void enableHardMode() {
         startTime = System.currentTimeMillis();
         hardMode = true;
+        timeLeft = getTimeLimitSeconds();
         for (Car car : cars) {
             car.setSpeedMagnitude(HARD_CAR_SPEED);
         }
@@ -189,6 +241,9 @@ public class GamePanel extends JPanel implements Runnable {
 
             if (delta >= 1) {
                 if (!gameOver && !hasWon) {
+                    if (!isPaused) {
+                    update();
+                    }
                     update();
                 } else if (System.currentTimeMillis() - endTime >= END_SCREEN_MILLIS) {
                     // Win/lose message has been shown long enough: stop the loop and reset
@@ -214,7 +269,9 @@ public class GamePanel extends JPanel implements Runnable {
     public void update() {
         // Time limit
         long secondsElapsed = (System.currentTimeMillis() - startTime) / 1000;
-        if (secondsElapsed >= getTimeLimitSeconds() && !hasWon) {
+        timeLeft = Math.max(0, getTimeLimitSeconds() - secondsElapsed);
+        
+        if (timeLeft == 0 && !hasWon) {
             endTime = System.currentTimeMillis(); // set before the flag so run() sees a valid time
             gameOver = true;
             return;
@@ -274,13 +331,15 @@ public class GamePanel extends JPanel implements Runnable {
         chicken.draw(g2);
 
         // UI (Timer & Score)
-        long secondsElapsed = (System.currentTimeMillis() - startTime) / 1000;
-        long timeLeft = Math.max(0, getTimeLimitSeconds() - secondsElapsed);
-
         g2.setFont(new Font("Arial", Font.BOLD, 24));
         g2.setColor(Color.WHITE);
         g2.drawString("Keys: " + collectedKeys + "/6", 20, 35);
         g2.drawString("Time Left: " + timeLeft, SCREEN_WIDTH - 200, 35);
+
+        // Pause Menu Overlay
+        if (isPaused) {
+            drawPauseMenu(g2);
+        }
 
         // End Game Messages
         if (hasWon) {
