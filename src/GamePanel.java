@@ -4,6 +4,7 @@ import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.*;
 
@@ -50,6 +51,7 @@ public class GamePanel extends JPanel implements Runnable {
     private volatile boolean gameOver = false;
     private volatile boolean hasWon = false;
 
+    
     public GamePanel() {
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
         this.setBackground(Color.BLACK);
@@ -65,6 +67,9 @@ public class GamePanel extends JPanel implements Runnable {
             public void keyPressed(KeyEvent e) {
                 if (gameOver || hasWon) return;
                 int code = e.getKeyCode();
+                if (code == KeyEvent.VK_E) {
+                    chicken.toggleGreen();
+                }
                 if (code == KeyEvent.VK_W || code == KeyEvent.VK_UP) {
                     chicken.move(0, -1, tileMap, TILE_SIZE);
                 }
@@ -85,12 +90,18 @@ public class GamePanel extends JPanel implements Runnable {
         chicken = new Chicken(spawnX, spawnY);
 
         // Populate cars dynamically based on road rows (value 1)
+        Random rng = new Random();
+        int carSpawn;
         for (int row = 0; row < tileMap.length; row++) {
+           
             if (tileMap[row][1] == 1) {
-                int yPos = row * TILE_SIZE;
-                int speed = (row % 2 == 0) ? 3 : -3;
-                Color col = (row % 2 == 0) ? Color.BLUE : Color.RED;
-                cars.add(new Car(0, yPos, speed, SCREEN_WIDTH, col));
+               // carSpawn = rng.nextInt(2);
+                //if (carSpawn > 0){
+                    int yPos = row * TILE_SIZE;
+                    int speed = (row % 2 == 0) ? 3 : -3;
+                    Color col = (row % 2 == 0) ? Color.BLUE : Color.RED;
+                    cars.add(new Car(0, yPos, speed*2, SCREEN_WIDTH, col));
+               // }
             }
         }
 

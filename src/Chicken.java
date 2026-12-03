@@ -7,6 +7,15 @@ public class Chicken {
     public int width = 30;
     public int height = 30;
     private int speed = 40; // TILE_SIZE movement step
+    private boolean green = false;
+
+    public void setGreen(boolean green) {
+        this.green = green;
+    }
+
+    public void toggleGreen() {
+        green = !green;
+    }
 
     public Chicken(int startX, int startY) {
         this.x = startX + 5;
@@ -36,7 +45,7 @@ public class Chicken {
 
     public void draw(Graphics2D g2) {
         // Draw Chicken (Yellow body, red comb)
-        g2.setColor(new Color(255, 204, 0));
+        g2.setColor(green ? new Color(0, 200, 0) : new Color(255, 204, 0));
         g2.fillRect(x, y, width, height);
         g2.setColor(Color.RED);
         g2.fillRect(x + 10, y - 8, 10, 8); // Comb
