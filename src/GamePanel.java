@@ -53,13 +53,14 @@ public class GamePanel extends JPanel implements Runnable {
     private static final int HARD_CAR_SPEED = 5;
     private static final long ROAD_SPAWN_STAGGER_MILLIS = 1000;
     private static final long PLAYER_MOVE_DELAY_MILLIS = 150;
-    private static final long WIN_SCREEN_MILLIS = 2000;
+    // How long the "YOU WIN!" / "TIME'S UP!" message stays up before the game resets
+    private static final long END_SCREEN_MILLIS = 2000;
     private volatile boolean gameOver = false;
     private volatile boolean hasWon = false;
-    private volatile long winTime;
+    private volatile long endTime;
     private long lastPlayerMoveTime;
 
-    // Called (on the Swing thread) after the win message has been shown
+    // Called (on the Swing thread) after the win/lose message has been shown
     private Runnable onReturnToTitle;
 
     public GamePanel() {
@@ -189,8 +190,9 @@ public class GamePanel extends JPanel implements Runnable {
             if (delta >= 1) {
                 if (!gameOver && !hasWon) {
                     update();
-                } else if (hasWon && System.currentTimeMillis() - winTime >= WIN_SCREEN_MILLIS) {
-                    // Win message has been shown long enough: stop the loop and go back to the title
+                } else if (System.currentTimeMillis() - endTime >= END_SCREEN_MILLIS) {
+                    // Win/lose message has been shown long enough: stop the loop and reset
+                    // by going back to the title (the next START GAME builds a fresh game)
                     gameThread = null;
                     SwingUtilities.invokeLater(() -> {
                         if (onReturnToTitle != null) onReturnToTitle.run();
@@ -213,6 +215,7 @@ public class GamePanel extends JPanel implements Runnable {
         // Time limit
         long secondsElapsed = (System.currentTimeMillis() - startTime) / 1000;
         if (secondsElapsed >= getTimeLimitSeconds() && !hasWon) {
+            endTime = System.currentTimeMillis(); // set before the flag so run() sees a valid time
             gameOver = true;
             return;
         }
@@ -235,8 +238,8 @@ public class GamePanel extends JPanel implements Runnable {
                 chicken.x = spawnX + 5;
                 chicken.y = spawnY + 5;
                 if (collectedKeys >= 6) {
+                    endTime = System.currentTimeMillis(); // set before the flag
                     hasWon = true;
-                    winTime = System.currentTimeMillis();
                 }
             }
         }
@@ -284,7 +287,6 @@ public class GamePanel extends JPanel implements Runnable {
             g2.setFont(new Font("Arial", Font.BOLD, 48));
             g2.setColor(Color.YELLOW);
             g2.drawString("YOU WIN!", SCREEN_WIDTH / 2 - 120, SCREEN_HEIGHT / 2);
-
         } else if (gameOver) {
             g2.setFont(new Font("Arial", Font.BOLD, 48));
             g2.setColor(Color.RED);

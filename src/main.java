@@ -3,6 +3,7 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.util.concurrent.ThreadLocalRandom;
 import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
@@ -162,6 +163,38 @@ public class main {
             skinMenu.add(skinButton, layout);
         }
 
+        // Random skin button: picks a different skin than the current one
+        JButton randomButton = new JButton("Random Skin");
+        randomButton.setFont(new Font("Arial", Font.BOLD, 18));
+        randomButton.setForeground(Color.WHITE);
+        randomButton.setBackground(new Color(238, 139, 43));
+        randomButton.setOpaque(true);
+        randomButton.setContentAreaFilled(true);
+        randomButton.setBorderPainted(false);
+        randomButton.setFocusPainted(false);
+        randomButton.setPreferredSize(new java.awt.Dimension(220, 48));
+        randomButton.addActionListener(e -> {
+            int current = -1;
+            for (int i = 0; i < skinNames.length; i++) {
+                if (skinNames[i].equals(selectedSkinName[0])) {
+                    current = i;
+                    break;
+                }
+            }
+
+            int pick;
+            do {
+                pick = ThreadLocalRandom.current().nextInt(skinNames.length);
+            } while (pick == current && skinNames.length > 1);
+
+            selectedSkinColor[0] = skinColors[pick];
+            selectedSkinName[0] = skinNames[pick];
+            currentSkin.setText("Current skin: " + selectedSkinName[0]);
+        });
+        layout.gridy = skinNames.length + 2;
+        layout.insets = new Insets(10, 24, 10, 24);
+        skinMenu.add(randomButton, layout);
+
         JButton returnButton = new JButton("RETURN");
         returnButton.setFont(new Font("Arial", Font.BOLD, 16));
         returnButton.setForeground(Color.WHITE);
@@ -176,7 +209,7 @@ public class main {
             frame.pack();
             frame.setLocationRelativeTo(null);
         });
-        layout.gridy = skinNames.length + 2;
+        layout.gridy = skinNames.length + 3;
         layout.insets = new Insets(24, 24, 10, 24);
         skinMenu.add(returnButton, layout);
 
