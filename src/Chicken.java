@@ -7,10 +7,16 @@ public class Chicken {
     public int width = 30;
     public int height = 30;
     private int speed = 40; // TILE_SIZE movement step
+    private final Color bodyColor;
 
     public Chicken(int startX, int startY) {
+        this(startX, startY, new Color(255, 204, 0));
+    }
+
+    public Chicken(int startX, int startY, Color bodyColor) {
         this.x = startX + 5;
         this.y = startY + 5;
+        this.bodyColor = bodyColor;
     }
 
     public void move(int dx, int dy, int[][] tileMap, int tileSize) {
@@ -35,8 +41,8 @@ public class Chicken {
     }
 
     public void draw(Graphics2D g2) {
-        // Draw Chicken (Yellow body, red comb)
-        g2.setColor(new Color(255, 204, 0));
+        // Draw chicken body, comb, and beak.
+        g2.setColor(bodyColor);
         g2.fillRect(x, y, width, height);
         g2.setColor(Color.RED);
         g2.fillRect(x + 10, y - 8, 10, 8); // Comb

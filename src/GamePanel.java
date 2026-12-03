@@ -39,6 +39,7 @@ public class GamePanel extends JPanel implements Runnable {
     };
 
     private int spawnX, spawnY;
+    private final Color chickenColor;
     private Chicken chicken;
     private final List<Car> cars = new ArrayList<>();
     // CopyOnWriteArrayList: the game thread removes keys while the Swing thread paints them
@@ -52,11 +53,21 @@ public class GamePanel extends JPanel implements Runnable {
     private static final int HARD_CAR_SPEED = 5;
     private static final long ROAD_SPAWN_STAGGER_MILLIS = 1000;
     private static final long PLAYER_MOVE_DELAY_MILLIS = 150;
+    private static final long WIN_SCREEN_MILLIS = 2000;
     private volatile boolean gameOver = false;
     private volatile boolean hasWon = false;
+    private volatile long winTime;
     private long lastPlayerMoveTime;
 
+    // Called (on the Swing thread) after the win message has been shown
+    private Runnable onReturnToTitle;
+
     public GamePanel() {
+        this(new Color(255, 204, 0));
+    }
+
+    public GamePanel(Color chickenColor) {
+        this.chickenColor = chickenColor;
         this.setPreferredSize(new Dimension(SCREEN_WIDTH, SCREEN_HEIGHT));
         this.setBackground(Color.BLACK);
         this.setFocusable(true);
@@ -106,8 +117,12 @@ public class GamePanel extends JPanel implements Runnable {
         });
     }
 
+    public void setOnReturnToTitle(Runnable onReturnToTitle) {
+        this.onReturnToTitle = onReturnToTitle;
+    }
+
     private void initGame() {
-        chicken = new Chicken(spawnX, spawnY);
+        chicken = new Chicken(spawnX, spawnY, chickenColor);
 
         // Populate cars dynamically based on road rows (value 1)
         int roadIndex = 0;
@@ -174,6 +189,13 @@ public class GamePanel extends JPanel implements Runnable {
             if (delta >= 1) {
                 if (!gameOver && !hasWon) {
                     update();
+                } else if (hasWon && System.currentTimeMillis() - winTime >= WIN_SCREEN_MILLIS) {
+                    // Win message has been shown long enough: stop the loop and go back to the title
+                    gameThread = null;
+                    SwingUtilities.invokeLater(() -> {
+                        if (onReturnToTitle != null) onReturnToTitle.run();
+                    });
+                    return;
                 }
                 repaint();
                 delta--;
@@ -214,6 +236,7 @@ public class GamePanel extends JPanel implements Runnable {
                 chicken.y = spawnY + 5;
                 if (collectedKeys >= 6) {
                     hasWon = true;
+                    winTime = System.currentTimeMillis();
                 }
             }
         }
@@ -261,6 +284,7 @@ public class GamePanel extends JPanel implements Runnable {
             g2.setFont(new Font("Arial", Font.BOLD, 48));
             g2.setColor(Color.YELLOW);
             g2.drawString("YOU WIN!", SCREEN_WIDTH / 2 - 120, SCREEN_HEIGHT / 2);
+
         } else if (gameOver) {
             g2.setFont(new Font("Arial", Font.BOLD, 48));
             g2.setColor(Color.RED);
